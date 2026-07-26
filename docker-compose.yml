@@ -1,0 +1,72 @@
+version: "3.8"
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: vms_backend
+    restart: unless-stopped
+    user: "999:999"
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=100m
+      - /app/tmp:noexec,nosuid,size=50m
+    volumes:
+      - ./data:/app/data:rw
+      - ./app/static:/app/static:ro
+    environment:
+      - DATABASE_URL=sqlite:////app/data/streams.db
+      - SECRET_KEY=${SECRET_KEY:-change-me-in-production-32-char-minimum!!}
+      - SIGNATURE_TTL=300
+      - AD_COUNTDOWN_SECONDS=15
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      - vms_net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  nginx:
+    build:
+      context: .
+      dockerfile: Dockerfile.nginx
+    container_name: vms_nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"        # HTTP (Let's Encrypt 验证 + 301 跳转)
+      - "443:443"      # HTTPS 主入口
+    volumes:
+      # Let's Encrypt 证书目录
+      - ./ssl:/etc/letsencrypt:ro
+      # ACME 验证目录
+      - ./certbot-data:/var/www/certbot:ro
+      # 视频片段缓存持久化
+      - ./nginx-cache:/var/cache/nginx/segment:rw
+      # 日志（可选持久化）
+      - ./nginx-logs:/var/log/nginx:rw
+    depends_on:
+      - backend
+    networks:
+      - vms_net
+
+  # ═══════════════════════════════════════════════
+  #  Certbot — Let's Encrypt 自动化证书签发与续签
+  # ═══════════════════════════════════════════════
+  certbot:
+    image: certbot/certbot:latest
+    container_name: vms_certbot
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do sleep 12h & wait $!; done'"
+    volumes:
+      - ./ssl:/etc/letsencrypt:rw
+      - ./certbot-data:/var/www/certbot:rw
+
+networks:
+  vms_net:
+    driver: bridge

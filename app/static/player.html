@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Player — Secure Stream VMS</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%BA%3C/text%3E%3C/svg%3E">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg-0: #0a0e1a; --bg-1: #0f172a; --bg-2: #1e293b; --bg-3: #334155;
+            --border: #2d3748; --text-0: #f1f5f9; --text-1: #cbd5e1; --text-2: #94a3b8; --text-3: #64748b;
+            --accent: #38bdf8; --accent-2: #0ea5e9;
+            --success: #4ade80; --warning: #fbbf24; --danger: #f87171;
+            --grad-1: linear-gradient(135deg, #0ea5e9 0%, #6366f1 50%, #8b5cf6 100%);
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: var(--bg-0); color: var(--text-0); min-height: 100vh;
+            background-image:
+                radial-gradient(circle at 20% 30%, rgba(14, 165, 233, 0.12) 0%, transparent 50%),
+                radial-gradient(circle at 80% 70%, rgba(139, 92, 246, 0.1) 0%, transparent 50%);
+        }
+        a { color: var(--accent); text-decoration: none; }
+
+        /* Topbar */
+        .topbar {
+            position: sticky; top: 0; z-index: 100;
+            background: rgba(10, 14, 26, 0.85);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--border);
+        }
+        .topbar-inner {
+            max-width: 1400px; margin: 0 auto; padding: 14px 24px;
+            display: flex; align-items: center; justify-content: space-between;
+        }
+        .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+        .brand-logo {
+            width: 32px; height: 32px; border-radius: 8px;
+            background: var(--grad-1); display: grid; place-items: center;
+        }
+        .nav { display: flex; gap: 4px; }
+        .nav a {
+            padding: 8px 14px; border-radius: 8px;
+            color: var(--text-1); font-size: 14px; font-weight: 500;
+            transition: all 0.2s;
+        }
+        .nav a:hover { background: var(--bg-2); color: var(--text-0); }
+
+        main { max-width: 1280px; margin: 0 auto; padding: 32px 24px 80px; }
+
+        /* Stream selector */
+        .picker {
+            background: rgba(30, 41, 59, 0.5);
+            border: 1px solid var(--border);
+            border-radius: 16px; padding: 20px; margin-bottom: 24px;
+            display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
+        }
+        .picker label { font-weight: 600; color: var(--text-1); }
+        .picker select, .picker input {
+            padding: 10px 14px; border-radius: 8px;
+            background: var(--bg-1); border: 1px solid var(--border);
+            color: var(--text-0); font-size: 14px; flex: 1; min-width: 200px;
+        }
+        .picker select:focus, .picker input:focus { outline: none; border-color: var(--accent); }
+        .btn {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 10px 20px; border-radius: 8px;
+            font-size: 14px; font-weight: 600; cursor: pointer;
+            transition: all 0.2s; border: none;
+        }
+        .btn-primary { background: var(--grad-1); color: white; box-shadow: 0 4px 12px rgba(14, 165, 233, 0.3); }
+        .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(14, 165, 233, 0.4); }
+        .btn-danger { background: rgba(248, 113, 113, 0.15); color: var(--danger); border: 1px solid rgba(248, 113, 113, 0.3); }
+        .btn-danger:hover { background: rgba(248, 113, 113, 0.25); }
+
+        /* Player area */
+        .stage {
+            position: relative; width: 100%;
+            aspect-ratio: 16/9; max-height: 70vh;
+            background: #000; border-radius: 16px; overflow: hidden;
+            border: 1px solid var(--border);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+        }
+        .stage video {
+            width: 100%; height: 100%;
+            background: #000; display: block;
+        }
+        .placeholder {
+            position: absolute; inset: 0;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            color: var(--text-3); gap: 12px;
+        }
+        .placeholder .icon { font-size: 64px; opacity: 0.4; }
+        .placeholder .hint { font-size: 14px; }
+
+        /* Ad overlay */
+        .ad-overlay {
+            position: absolute; inset: 0; z-index: 50;
+            background: rgba(0, 0, 0, 0.95);
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            backdrop-filter: blur(4px);
+            transition: opacity 0.4s;
+        }
+        .ad-overlay.hidden { opacity: 0; pointer-events: none; }
+        .ad-overlay .ad-label {
+            position: absolute; top: 16px; left: 16px;
+            background: rgba(255, 255, 255, 0.15);
+            padding: 4px 12px; border-radius: 4px;
+            font-size: 11px; font-weight: 700; letter-spacing: 0.1em;
+        }
+        .ad-overlay .countdown {
+            position: absolute; top: 16px; right: 16px;
+            background: rgba(239, 68, 68, 0.9);
+            padding: 6px 16px; border-radius: 20px;
+            font-weight: 700; font-size: 14px;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .ad-overlay .ad-content {
+            max-width: 90%; max-height: 75%;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .ad-overlay .ad-content img,
+        .ad-overlay .ad-content video {
+            max-width: 100%; max-height: 60vh;
+            border-radius: 12px;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+        }
+        .skip-btn {
+            margin-top: 24px; padding: 12px 32px;
+            background: var(--bg-3); color: var(--text-2);
+            border: none; border-radius: 8px; font-weight: 600;
+            cursor: not-allowed; font-size: 14px; transition: all 0.3s;
+        }
+        .skip-btn.active {
+            background: var(--grad-1); color: white; cursor: pointer;
+            box-shadow: 0 4px 16px rgba(14, 165, 233, 0.4);
+        }
+        .skip-btn.active:hover { transform: translateY(-2px); }
+
+        /* Custom controls */
+        .controls {
+            position: absolute; bottom: 0; left: 0; right: 0; z-index: 30;
+            padding: 12px 16px;
+            background: linear-gradient(transparent, rgba(0, 0, 0, 0.85));
+            opacity: 0; transition: opacity 0.2s;
+            display: flex; flex-direction: column; gap: 8px;
+        }
+        .stage:hover .controls { opacity: 1; }
+        .progress {
+            width: 100%; height: 4px; background: rgba(255, 255, 255, 0.2);
+            border-radius: 2px; cursor: pointer; position: relative;
+        }
+        .progress .filled {
+            height: 100%; background: var(--accent); border-radius: 2px;
+            width: 0; transition: width 0.1s;
+        }
+        .ctrl-row { display: flex; align-items: center; gap: 12px; }
+        .ctrl-btn {
+            background: none; border: none; color: white;
+            font-size: 20px; cursor: pointer; padding: 4px;
+            line-height: 1; transition: opacity 0.2s;
+        }
+        .ctrl-btn:hover { opacity: 0.7; }
+        .ctrl-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+        .time { color: var(--text-1); font-size: 13px; font-family: monospace; }
+
+        /* Log */
+        .log-box {
+            margin-top: 20px;
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid var(--border);
+            border-radius: 12px; padding: 16px;
+            font-family: 'JetBrains Mono', Consolas, monospace; font-size: 12px;
+            max-height: 200px; overflow-y: auto;
+        }
+        .log-entry { padding: 3px 0; color: var(--text-2); border-bottom: 1px solid var(--bg-2); }
+        .log-entry:last-child { border-bottom: none; }
+        .log-entry.success { color: var(--success); }
+        .log-entry.error { color: var(--danger); }
+        .log-entry.warn { color: var(--warning); }
+        .log-entry.info { color: var(--accent); }
+
+        @media (max-width: 768px) {
+            main { padding: 16px 12px 60px; }
+            .picker { flex-direction: column; align-items: stretch; }
+            .picker select, .picker input { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <div class="topbar-inner">
+            <a href="/" class="brand">
+                <div class="brand-logo">📺</div>
+                <span>Secure Stream VMS · Player</span>
+            </a>
+            <nav class="nav">
+                <a href="/">← 返回首页</a>
+                <a href="/static/admin.html">🛡️ Admin</a>
+                <a href="/api/docs">📚 API</a>
+            </nav>
+        </div>
+    </div>
+
+    <main>
+        <div class="picker">
+            <label>📡 选择流:</label>
+            <select id="streamSelect"><option value="">加载中...</option></select>
+            <button class="btn btn-primary" onclick="loadStream()">▶ 加载</button>
+            <button class="btn btn-danger" onclick="stopStream()">⏹ 停止</button>
+        </div>
+
+        <div class="stage" id="stage">
+            <div class="placeholder" id="placeholder">
+                <div class="icon">📺</div>
+                <div class="hint">选择流并点击"加载"开始播放</div>
+            </div>
+            <video id="video" playsinline></video>
+
+            <div class="ad-overlay hidden" id="adOverlay">
+                <span class="ad-label">AD</span>
+                <span class="countdown" id="countdownBadge">⏱ 15s</span>
+                <div class="ad-content" id="adContent"></div>
+                <button class="skip-btn" id="skipBtn" onclick="skipAd()" disabled>跳过广告 (15s)</button>
+            </div>
+
+            <div class="controls" id="controls" style="opacity: 0;">
+                <div class="progress" onclick="seek(event)">
+                    <div class="filled" id="progressFilled"></div>
+                </div>
+                <div class="ctrl-row">
+                    <button class="ctrl-btn" id="playBtn" onclick="togglePlay()">▶</button>
+                    <button class="ctrl-btn" onclick="restart()">⟲</button>
+                    <span class="time" id="timeDisplay">00:00 / 00:00</span>
+                    <div style="flex: 1;"></div>
+                    <button class="ctrl-btn" onclick="toggleMute()">🔊</button>
+                    <button class="ctrl-btn" onclick="toggleFullscreen()">⛶</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="log-box" id="logBox">
+            <div class="log-entry info">[系统] 正在加载...</div>
+        </div>
+    </main>
+
+    <script>
+        const video = document.getElementById('video');
+        const stage = document.getElementById('stage');
+        const placeholder = document.getElementById('placeholder');
+        const controls = document.getElementById('controls');
+        const adOverlay = document.getElementById('adOverlay');
+        const progressFilled = document.getElementById('progressFilled');
+        const timeDisplay = document.getElementById('timeDisplay');
+        const playBtn = document.getElementById('playBtn');
+
+        let currentStreamId = null;
+        let adConfig = null;
+        let adTimer = null;
+        let hls = null;
+        let hideControlsTimer = null;
+
+        // ── Logging ──
+        function log(msg, type = 'info') {
+            const box = document.getElementById('logBox');
+            const entry = document.createElement('div');
+            entry.className = 'log-entry ' + type;
+            entry.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+            box.insertBefore(entry, box.firstChild);
+            while (box.children.length > 50) box.removeChild(box.lastChild);
+            console.log(`[${type}]`, msg);
+        }
+
+        // ── Stream list ──
+        async function loadStreamList() {
+            try {
+                const res = await fetch('/api/streams?active_only=true');
+                const streams = await res.json();
+                const sel = document.getElementById('streamSelect');
+                sel.innerHTML = '<option value="">-- 选择流 --</option>';
+                streams.forEach(s => {
+                    const o = document.createElement('option');
+                    o.value = s.id;
+                    o.textContent = `${s.title} (${s.stream_type.toUpperCase()})`;
+                    sel.appendChild(o);
+                });
+                log(`已加载 ${streams.length} 个流`, 'success');
+            } catch (e) {
+                log('加载流列表失败: ' + e.message, 'error');
+            }
+        }
+
+        // ── Ad config ──
+        async function loadAdConfig() {
+            try {
+                const r = await fetch('/api/ads/playback/config?ad_type=preroll');
+                adConfig = await r.json();
+                log(`广告配置: ${adConfig.countdown_seconds}s 倒计时`, 'success');
+            } catch (e) {
+                log('广告配置加载失败,使用默认', 'warn');
+                adConfig = { countdown_seconds: 15, media_type: 'image', media_url: '', click_url: null };
+            }
+        }
+
+        // ── Show ad overlay with countdown ──
+        function showAdOverlay() {
+            return new Promise(resolve => {
+                const overlay = adOverlay;
+                const content = document.getElementById('adContent');
+                const badge = document.getElementById('countdownBadge');
+                const skipBtn = document.getElementById('skipBtn');
+
+                content.innerHTML = '';
+                if (adConfig.media_url) {
+                    if (adConfig.media_type === 'video') {
+                        const v = document.createElement('video');
+                        v.src = adConfig.media_url;
+                        v.autoplay = true; v.muted = true; v.loop = true;
+                        v.playsInline = true;
+                        content.appendChild(v);
+                    } else {
+                        const img = document.createElement('img');
+                        img.src = adConfig.media_url;
+                        if (adConfig.click_url) {
+                            img.style.cursor = 'pointer';
+                            img.onclick = () => window.open(adConfig.click_url, '_blank');
+                        }
+                        content.appendChild(img);
+                    }
+                } else {
+                    content.innerHTML = '<div style="color:#64748b;padding:40px;font-size:14px;">📢 广告位</div>';
+                }
+
+                overlay.classList.remove('hidden');
+                let countdown = adConfig.countdown_seconds || 15;
+                badge.textContent = `⏱ ${countdown}s`;
+                skipBtn.textContent = `跳过广告 (${countdown}s)`;
+                skipBtn.disabled = true;
+                skipBtn.classList.remove('active');
+
+                if (adTimer) clearInterval(adTimer);
+                adTimer = setInterval(() => {
+                    countdown--;
+                    badge.textContent = `⏱ ${countdown}s`;
+                    skipBtn.textContent = `跳过广告 (${countdown}s)`;
+                    if (countdown <= 0) {
+                        clearInterval(adTimer);
+                        skipBtn.disabled = false;
+                        skipBtn.textContent = '跳过广告 →';
+                        skipBtn.classList.add('active');
+                        resolve();
+                    }
+                }, 1000);
+            });
+        }
+
+        function skipAd() {
+            if (adTimer) clearInterval(adTimer);
+            adOverlay.classList.add('hidden');
+            log('广告已跳过', 'info');
+            initPlayer();
+        }
+
+        // ── Initialize player ──
+        async function initPlayer() {
+            if (!currentStreamId) return;
+            try {
+                const res = await fetch('/api/streams/' + currentStreamId + '/play');
+                if (!res.ok) throw new Error('获取播放 URL 失败');
+                const data = await res.json();
+                const signedUrl = data.signed_url;
+                log('已获取签名 URL', 'success');
+                log('签名有效期: ' + new Date(data.expires_at * 1000).toLocaleTimeString(), 'info');
+
+                placeholder.style.display = 'none';
+                video.style.display = 'block';
+
+                // 销毁旧实例
+                if (hls) { hls.destroy(); hls = null; }
+                video.pause(); video.removeAttribute('src'); video.load();
+
+                const isHLS = (data.stream_type === 'hls') || signedUrl.includes('.m3u8') || signedUrl.includes('.m3u8?');
+
+                if (isHLS) {
+                    if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                        // Native HLS (Safari)
+                        video.src = signedUrl;
+                    } else if (window.Hls) {
+                        // hls.js already loaded
+                        hls = new Hls({ enableWorker: true });
+                        hls.loadSource(signedUrl);
+                        hls.attachMedia(video);
+                    } else {
+                        // 尝试动态加载 hls.js
+                        await loadHlsJs();
+                        if (window.Hls) {
+                            hls = new Hls({ enableWorker: true });
+                            hls.loadSource(signedUrl);
+                            hls.attachMedia(video);
+                        } else {
+                            video.src = signedUrl;
+                        }
+                    }
+                } else {
+                    video.src = signedUrl;
+                }
+
+                video.onloadedmetadata = () => log('视频元数据已加载', 'success');
+                video.onplay = () => { playBtn.textContent = '⏸'; controls.style.opacity = '1'; };
+                video.onpause = () => { playBtn.textContent = '▶'; };
+                video.onerror = () => log('视频播放错误', 'error');
+                video.ontimeupdate = updateProgress;
+
+                try { await video.play(); log('开始播放', 'success'); } catch (e) { log('自动播放被阻止,请点击播放按钮', 'warn'); }
+            } catch (e) {
+                log('播放器初始化失败: ' + e.message, 'error');
+            }
+        }
+
+        // 动态加载 hls.js (使用 unpkg + jsdelivr 双 fallback)
+        async function loadHlsJs() {
+            const cdns = [
+                'https://cdn.jsdelivr.net/npm/hls.js@1.5.8/dist/hls.min.js',
+                'https://unpkg.com/hls.js@1.5.8/dist/hls.min.js'
+            ];
+            for (const url of cdns) {
+                try {
+                    await new Promise((resolve, reject) => {
+                        const s = document.createElement('script');
+                        s.src = url; s.onload = resolve; s.onerror = reject;
+                        document.head.appendChild(s);
+                        setTimeout(reject, 5000);
+                    });
+                    log('hls.js 已加载', 'success');
+                    return;
+                } catch (e) { /* try next */ }
+            }
+            log('无法加载 hls.js,将尝试原生 HLS', 'warn');
+        }
+
+        // ── Controls ──
+        function togglePlay() {
+            if (video.paused) video.play(); else video.pause();
+        }
+        function restart() { video.currentTime = 0; }
+        function toggleMute() { video.muted = !video.muted; }
+        function toggleFullscreen() {
+            if (document.fullscreenElement) document.exitFullscreen();
+            else stage.requestFullscreen();
+        }
+        function seek(e) {
+            if (!video.duration) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            const ratio = (e.clientX - rect.left) / rect.width;
+            video.currentTime = ratio * video.duration;
+        }
+        function updateProgress() {
+            if (!video.duration) return;
+            const pct = (video.currentTime / video.duration) * 100;
+            progressFilled.style.width = pct + '%';
+            timeDisplay.textContent = fmt(video.currentTime) + ' / ' + fmt(video.duration);
+        }
+        function fmt(s) {
+            if (!isFinite(s)) return '00:00';
+            const m = Math.floor(s / 60);
+            const sec = Math.floor(s % 60);
+            return String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+        }
+
+        // 自动隐藏控件
+        stage.addEventListener('mousemove', () => {
+            controls.style.opacity = '1';
+            if (hideControlsTimer) clearTimeout(hideControlsTimer);
+            hideControlsTimer = setTimeout(() => {
+                if (!video.paused) controls.style.opacity = '0';
+            }, 2500);
+        });
+
+        // ── Main flow ──
+        async function loadStream() {
+            const sel = document.getElementById('streamSelect');
+            currentStreamId = sel.value;
+            if (!currentStreamId) {
+                log('请先选择一个流', 'warn');
+                return;
+            }
+            log(`开始加载流 #${currentStreamId}`, 'info');
+            if (hls) { hls.destroy(); hls = null; }
+            video.pause(); video.removeAttribute('src'); video.load();
+            placeholder.style.display = 'flex';
+            adOverlay.classList.add('hidden');
+            if (adTimer) clearInterval(adTimer);
+
+            await loadAdConfig();
+            log(`显示 ${adConfig.countdown_seconds}s 前贴片广告...`, 'warn');
+            await showAdOverlay();
+        }
+
+        function stopStream() {
+            if (hls) { hls.destroy(); hls = null; }
+            video.pause(); video.removeAttribute('src'); video.load();
+            adOverlay.classList.add('hidden');
+            if (adTimer) clearInterval(adTimer);
+            currentStreamId = null;
+            placeholder.style.display = 'flex';
+            log('已停止', 'info');
+        }
+
+        // Init
+        loadStreamList();
+        loadAdConfig();
+    </script>
+</body>
+</html>
