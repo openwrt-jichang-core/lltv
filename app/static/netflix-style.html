@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure Stream VMS - Netflix风格界面</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        }
+
+        :root {
+            --bg-0: #0a0e1a;
+            --bg-1: #0f172a;
+            --bg-2: #1e293b;
+            --bg-3: #334155;
+            --border: #2d3748;
+            --text-0: #f1f5f9;
+            --text-1: #cbd5e1;
+            --text-2: #94a3b8;
+            --text-3: #64748b;
+            --accent: #38bdf8;
+            --accent-2: #0ea5e9;
+            --success: #4ade80;
+            --warning: #fbbf24;
+            --danger: #f87171;
+            --grad-1: linear-gradient(135deg, #0ea5e9 0%, #6366f1 50%, #8b5cf6 100%);
+            --grad-2: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%);
+            --grad-3: linear-gradient(135deg, #10b981 0%, #0ea5e9 100%);
+        }
+
+        body {
+            background: var(--bg-0);
+            color: var(--text-0);
+            min-height: 100vh;
+            overflow-x: hidden;
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(14, 165, 233, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 90% 80%, rgba(99, 102, 241, 0.08) 0%, transparent 50%);
+        }
+
+        /* Netflix-like header */
+        .netflix-header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 16px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .netflix-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 700;
+            font-size: 22px;
+        }
+
+        .netflix-brand-logo {
+            width: 36px;
+            height: 36px;
+            border-radius: 4px;
+            background: var(--grad-1);
+            display: grid;
+            place-items: center;
+            font-size: 20px;
+            box-shadow: 0 4px 12px rgba(14, 165, 233, 0.4);
+        }
+
+        .nav-tabs {
+            display: flex;
+            gap: 16px;
+            margin: 0 32px;
+        }
+
+        .nav-tab {
+            padding: 8px 16px;
+            border-radius: 8px;
+            color: var(--text-1);
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .nav-tab:hover {
+            background: var(--bg-2);
+            color: var(--text-0);
+        }
+
+        .nav-tab.active {
+            background: var(--bg-3);
+            color: white;
+        }
+
+        .user-menu {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .search-box {
+            position: relative;
+        }
+
+        .search-box input {
+            padding: 10px 16px 10px 40px;
+            border-radius: 20px;
+            background: rgba(30, 41, 59, 0.6);
+            border: 1px solid var(--border);
+            color: var(--text-0);
+            font-size: 14px;
+            width: 200px;
+            transition: all 0.2s;
+        }
+
+        .search-box input:focus {
+            outline: none;
+            width: 260px;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-2);
+            font-size: 14px;
+        }
+
+        .user-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 4px;
+            background: var(--grad-1);
+            display: grid;
+            place-items: center;
+            font-weight: 700;
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Banner section */
+        .banner-section {
+            position: relative;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 0 24px;
+            margin-top: 70px;
+            background: linear-gradient(rgba(10, 14, 26, 0.8), rgba(10, 14, 26, 0.9)), 
+                        url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><rect width="100" height="100" fill="%230a0e1a"/></svg>') center/cover;
+        }
+
+        .banner-content {
+            max-width: 800px;
+            z-index: 2;
+        }
+
+        .banner-title {
+            font-size: 48px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            margin-bottom: 16px;
+            background: var(--grad-1);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .banner-description {
+            font-size: 18px;
+            color: var(--text-2);
+            margin-bottom: 32px;
+            max-width: 680px;
+            margin: 0 auto 32px;
+        }
+
+        .banner-actions {
+            display: flex;
+            gap: 16px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 24px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: none;
+            font-family: inherit;
+        }
+
+        .btn-primary {
+            background: var(--grad-1);
+            color: white;
+            box-shadow: 0 4px 16px rgba(14, 165, 233, 0.4);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(14, 165, 233, 0.5);
+        }
+
+        .btn-secondary {
+            background: rgba(30, 41, 59, 0.8);
+            color: var(--text-0);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(51, 65, 85, 0.8);
+        }
+
+        /* Content sections */
+        .content-section {
+            padding: 64px 24px 80px;
+            margin-top: 32px;
+        }
+
+        .section-title {
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 24px;
+        }
+
+        .content-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 16px;
+            margin-top: 24px;
+            padding: 0 8px;
+        }
+
+        .content-item {
+            background: rgba(30, 41, 59, 0.4);
+            border-radius: 8px;
+            overflow: hidden;
+            transition: all 0.3s;
+        }
+
+        .content-item:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+        }
+
+        .content-item-image {
+            width: 100%;
+            height: 120px;
+            background: var(--bg-3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+            margin-bottom: 12px;
+        }
+
+        .content-item-title {
+            padding: 0 12px 12px;
+            font-size: 14px;
+            font-weight: 600;
+            text-align: center;
+        }
+
+        .content-item-type {
+            padding: 4px 12px;
+            font-size: 10px;
+            background: rgba(251, 191, 36, 0.15);
+            color: var(--warning);
+            border-radius: 20px;
+            display: inline-block;
+            margin-top: 4px;
+            text-align: center;
+        }
+
+        /* Footer */
+        footer {
+            text-align: center;
+            padding: 32px 24px;
+            color: var(--text-3);
+            font-size: 13px;
+            border-top: 1px solid var(--border);
+            margin-top: 64px;
+        }
+
+        footer a {
+            color: var(--text-2);
+            margin: 0 8px;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .netflix-header {
+                padding: 12px 16px;
+            }
+            
+            .nav-tabs {
+                margin: 0 16px;
+                gap: 8px;
+            }
+            
+            .search-box input {
+                width: 120px;
+            }
+            
+            .search-box input:focus {
+                width: 150px;
+            }
+            
+            .banner-title {
+                font-size: 32px;
+            }
+            
+            .banner-actions {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .btn {
+                width: 100%;
+                max-width: 200px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Netflix-style Header -->
+    <header class="netflix-header">
+        <div class="netflix-brand">
+            <div class="netflix-brand-logo">🔒</div>
+            <span>Secure Stream VMS</span>
+        </div>
+        
+        <nav class="nav-tabs">
+            <div class="nav-tab active" data-tab="home">首页</div>
+            <div class="nav-tab" data-tab="streams">流管理</div>
+            <div class="nav-tab" data-tab="ads">广告管理</div>
+            <div class="nav-tab" data-tab="settings">设置</div>
+        </nav>
+        
+        <div class="user-menu">
+            <div class="search-box">
+                <div class="search-icon">🔍</div>
+                <input type="text" placeholder="搜索...">
+            </div>
+            <div class="user-avatar">A</div>
+        </div>
+    </header>
+
+    <!-- Hero Banner -->
+    <section class="banner-section">
+        <div class="banner-content">
+            <h1 class="banner-title">Secure Stream VMS</h1>
+            <p class="banner-description">具备 HLS 改写、广告前贴片、签名防盗链与智能嗅探的现代化流媒体代理与广告测试平台</p>
+            <div class="banner-actions">
+                <button class="btn btn-primary">▶ 启动播放器</button>
+                <button class="btn btn-secondary">🛡️ 进入管理后台</button>
+                <button class="btn btn-secondary">📚 API 文档</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Content Sections -->
+    <section class="content-section">
+        <h2 class="section-title">推荐流</h2>
+        <div class="content-grid" id="featured-streams">
+            <div class="content-item">
+                <div class="content-item-image">📺</div>
+                <div class="content-item-title">直播流 1</div>
+                <div class="content-item-type">HLS</div>
+            </div>
+            <div class="content-item">
+                <div class="content-item-image">📺</div>
+                <div class="content-item-title">直播流 2</div>
+                <div class="content-item-type">MP4</div>
+            </div>
+            <div class="content-item">
+                <div class="content-item-image">📺</div>
+                <div class="content-item-title">直播流 3</div>
+                <div class="content-item-type">HLS</div>
+            </div>
+            <div class="content-item">
+                <div class="content-item-image">📺</div>
+                <div class="content-item-title">直播流 4</div>
+                <div class="content-item-type">MP4</div>
+            </div>
+            <div class="content-item">
+                <div class="content-item-image">📺</div>
+                <div class="content-item-title">直播流 5</div>
+                <div class="content-item-type">HLS</div>
+            </div>
+        </div>
+    </section>
+
+    <section class="content-section">
+        <h2 class="section-title">活跃广告</h2>
+        <div class="content-grid" id="featured-ads">
+            <div class="content-item">
+                <div class="content-item-image">🎯</div>
+                <div class="content-item-title">广告 1</div>
+                <div class="content-item-type">前贴片</div>
+            </div>
+            <div class="content-item">
+                <div class="content-item-image">🎯</div>
+                <div class="content-item-title">广告 2</div>
+                <div class="content-item-type">覆盖层</div>
+            </div>
+            <div class="content-item">
+                <div class="content-item-image">🎯</div>
+                <div class="content-item-title">广告 3</div>
+                <div class="content-item-type">前贴片</div>
+            </div>
+        </div>
+    </section>
+
+    <footer>
+        Secure Stream VMS · tvoo.eu.cc ·
+        <a href="/api/docs">Swagger</a> ·
+        <a href="/api/redoc">ReDoc</a> ·
+        <a href="/health">Health</a>
+    </footer>
+
+    <script>
+        // Tab switching functionality
+        document.querySelectorAll('.nav-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                
+                // Here you would switch content sections
+                // This is a simplified version - you'd need to implement actual tab switching
+                alert('切换到 ' + tab.textContent + ' 标签页');
+            });
+        });
+
+        // Search functionality
+        const searchInput = document.querySelector('.search-box input');
+        searchInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && searchInput.value.trim()) {
+                alert('搜索: ' + searchInput.value);
+                searchInput.value = '';
+            }
+        });
+    </script>
+</body>
+</html>
